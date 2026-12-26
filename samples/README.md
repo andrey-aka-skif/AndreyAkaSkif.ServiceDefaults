@@ -18,22 +18,27 @@ dotnet run --project samples/src/AndreyAkaSkif.ServiceDefaults.Samples.Api
 
 Или откройте `samples/AndreyAkaSkif.ServiceDefaults.Samples.slnx` в IDE и запустите
 профиль `http` (`http://localhost:5080`) либо `https` (`https://localhost:5081`).
+Браузер откроет `/api/swagger`.
 
 ## Что посмотреть
 
-| Адрес                         | Что демонстрирует                                                                                                                                           |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                           | Редирект на Swagger UI (`UseSwaggerUi`)                                                                                                                     |
-| `/swagger`                    | Swagger UI; вне Production, если не сказано иное                                                                                                             |
-| `/openapi/v1.json`            | Спецификация из секции `OpenApi`, сгенерированная средствами ASP.NET                                                                                        |
-| `/health`                     | `MapHealthCheckEndpoint`; в спецификацию точку добавляет `AddHealthCheckEndpointDescription`                                                                |
-| `/api/health`                 | Тот же обработчик через базовый путь из `PathBaseAppSettings` (`UseConfiguredPathBase`)                                                                     |
-| `/demo/greeting`              | Настройки `DemoAppSettings`, провалидированные на старте хоста и взятые из DI голым типом                                                                   |
-| `/demo/greeting/Мир`          | Сервис с собственным объектом-параметром `GreetingServiceArgs` вместо объекта секции                                                                        |
-| `/demo/echo?message=hi`       | Обычный маршрут minimal API                                                                                                                                 |
-| `/demo/repository`            | Типизированный API-клиент к GitHub (`AddApiClient<GitHubApiClient, GitHubApiClientOptions>`). Единственная точка, которой нужен доступ в интернет           |
-| `/demo/channel/CurrentA`      | Перечисление как сегмент пути (`AddEnumRouteConstraint<DemoChannel>`). `currenta` и `0` тоже работают и приводятся к `CurrentA`, `999` и `unknown` дают 404 |
-| `/demo/boom`                  | `ProblemDetails` от `AddExtendedErrorHandling`: в Development с полем `exception`                                                                           |
+| Адрес                             | Что демонстрирует                                                                                                                                           |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/api`                            | Редирект на Swagger UI (`UseSwaggerUi`)                                                                                                                     |
+| `/api/swagger`                    | Swagger UI; вне Production, если не сказано иное                                                                                                             |
+| `/api/openapi/v1.json`            | Спецификация из секции `OpenApi`, сгенерированная средствами ASP.NET                                                                                        |
+| `/api/health`                     | `MapHealthCheckEndpoint` через базовый путь из `PathBaseAppSettings` (`UseConfiguredPathBase`); в спецификацию точку добавляет `AddHealthCheckEndpointDescription` |
+| `/api/demo/greeting`              | Настройки `DemoAppSettings`, провалидированные на старте хоста и взятые из DI голым типом                                                                   |
+| `/api/demo/greeting/Мир`          | Сервис с собственным объектом-параметром `GreetingServiceArgs` вместо объекта секции                                                                        |
+| `/api/demo/echo?message=hi`       | Обычный маршрут minimal API                                                                                                                                 |
+| `/api/demo/repository`            | Типизированный API-клиент к GitHub (`AddApiClient<GitHubApiClient, GitHubApiClientOptions>`). Единственная точка, которой нужен доступ в интернет           |
+| `/api/demo/channel/CurrentA`      | Перечисление как сегмент пути (`AddEnumRouteConstraint<DemoChannel>`). `currenta` и `0` тоже работают и приводятся к `CurrentA`, `999` и `unknown` дают 404 |
+| `/api/demo/boom`                  | `ProblemDetails` от `AddExtendedErrorHandling`: в Development с полем `exception`                                                                           |
+
+Базовый путь `/api` обязателен: `PathBaseAppSettings:AllowUnprefixed` равен `false`, поэтому
+запросы вне префикса — `/`, `/health`, `/swagger`, `/demo/...` — получают пустой `404`
+и до маршрутов не доходят. Значение `AllowUnprefixed: true` вернуло бы прежний режим,
+когда приложение отвечает и без префикса.
 
 Логи пишет Serilog (`AddConfiguredLoggingViaSerilog`), конфигурация — секция `Serilog`.
 Логи идут в консоль, чтобы пример запускался одной командой и не оставлял после себя
@@ -106,7 +111,7 @@ Infrastructure/         адаптеры к внешнему миру
 Переход между ролями происходит в composition root — в `AddAppServices()`, где значение
 из `DemoAppSettings` отображается в `GreetingServiceArgs`. Сам сервис остаётся
 независимым от того, как приложение читает настройки. Разницу видно на паре соседних
-конечных точек: `/demo/greeting` работает с объектом секции, `/demo/greeting/{name}` —
+конечных точек: `/api/demo/greeting` работает с объектом секции, `/api/demo/greeting/{name}` —
 с сервисом и его собственным аргументом.
 
 Вызовы пакетов — `AddConfiguredCorsPolicy()`, `AddConfiguredOpenApi()`
@@ -116,19 +121,19 @@ Infrastructure/         адаптеры к внешнему миру
 
 ## Почему адреса в `OpenApi:Servers` относительные
 
-В примере первым указан `"/api"` — базовый путь приложения, за ним `"/"`. Абсолютные URL
-не используются. Swagger UI берёт базовый адрес запросов из `servers[0]` спецификации,
-поэтому абсолютный адрес ломает всё, что открыто не по нему: с профилем `https`
-(страница на `https://localhost:5081`) запросы ушли бы на `http://localhost:5080`
-и браузер отрезал бы их как mixed content — «Failed to fetch» на каждой конечной точке.
-То же случилось бы за reverse proxy или на другом хосте.
+В примере указан только `"/api"` — базовый путь приложения; в строгом режиме корневой
+адрес `"/"` недоступен. Абсолютные URL не используются. Swagger UI берёт базовый адрес
+запросов из `servers[0]` спецификации, поэтому абсолютный адрес ломает всё, что открыто
+не по нему: с профилем `https` (страница на `https://localhost:5081`) запросы ушли бы на
+`http://localhost:5080` и браузер отрезал бы их как mixed content — «Failed to fetch»
+на каждой конечной точке. То же случилось бы за reverse proxy или на другом хосте.
 
 Адрес с ведущим слешем OpenAPI 3 допускает, он отсчитывается от корня origin: работают
 оба профиля, а запрос остаётся same-origin, то есть CORS вообще не участвует. По
 спецификации относительный адрес сервера отсчитывается от адреса документа, а не страницы.
 
-Префикс указан первым, потому что Swagger UI берёт базовый адрес из первого элемента
-списка: иначе запросы уходили бы мимо базового пути приложения.
+Если адресов несколько, Swagger UI берёт базовый из первого элемента списка, поэтому
+префикс указывается первым: иначе запросы уходили бы мимо базового пути приложения.
 
 Список необязателен: при пустом или отсутствующем `Servers` пакет подставляет `"/"`.
 В примере он задан явно, чтобы был виден и сам параметр, и формат адресов.
@@ -136,7 +141,7 @@ Infrastructure/         адаптеры к внешнему миру
 ## Спецификация как файл в репозитории
 
 Рядом с проектом лежит [openapi/openapi.json](https://github.com/andrey-aka-skif/AndreyAkaSkif.ServiceDefaults/blob/master/samples/src/AndreyAkaSkif.ServiceDefaults.Samples.Api/openapi/openapi.json) —
-та же спецификация, что отдаётся по `/openapi/v1.json`, но собранная при сборке проекта.
+та же спецификация, что отдаётся по `/api/openapi/v1.json`, но собранная при сборке проекта.
 Делает это пакет `Microsoft.Extensions.ApiDescription.Server`; методы библиотеки в сборке
 файла не участвуют, они лишь наполняют документ:
 

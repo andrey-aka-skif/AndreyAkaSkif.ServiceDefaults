@@ -1,5 +1,6 @@
 using AndreyAkaSkif.ServiceDefaults.Settings;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
@@ -20,11 +21,17 @@ public static class PathBaseExtensions
     /// Требует обязательную секцию конфигурации "PathBaseAppSettings" следующего вида:
     /// <code>
     /// "PathBaseAppSettings": {
-    ///   "Path": "/api"
+    ///   "Path": "/api",
+    ///   "AllowUnprefixed": false
     /// }
     /// </code>
     /// Без секции или с пустым значением <see cref="PathBaseAppSettings.Path"/> приложение
     /// не стартует.
+    /// </para>
+    /// <para>
+    /// По умолчанию (<see cref="PathBaseAppSettings.AllowUnprefixed"/> = <c>false</c>)
+    /// запросы без базового пути получают 404. Значение <c>true</c> возвращает прежнее
+    /// поведение: приложение отвечает и по исходным адресам, и под префиксом.
     /// </para>
     /// <para>
     /// Допустимый формат <see cref="PathBaseAppSettings.Path"/> — путь
@@ -67,9 +74,21 @@ public static class PathBaseExtensions
     /// <para>
     /// <strong>Важно:</strong>
     /// <list type="bullet">
-    /// <item>Базовый путь не заменяет основной путь</item>
-    /// <item>Основной путь также доступен для использования</item>
+    /// <item>По умолчанию запросы без базового пути получают пустой 404 и до маршрутов
+    /// не доходят</item>
+    /// <item>При <see cref="PathBaseAppSettings.AllowUnprefixed"/> = <c>true</c> доступны
+    /// и основной путь, и путь с префиксом</item>
+    /// <item>Проверка глобальна для конвейера: если приложение отдаёт вне префикса SPA,
+    /// статику или другие маршруты, под строгим режимом они тоже получат 404</item>
     /// </list>
+    /// </para>
+    /// <para>
+    /// Метод должен вызываться после обработки ошибок и до всего, что маршрутизирует или
+    /// проверяет запрос: OpenApi, Swagger UI, CORS, аутентификации, авторизации, antiforgery
+    /// и маршрутизации. Иначе запрос без префикса успеет получить ответ от более раннего
+    /// middleware. Проверяется исходный путь до <c>UsePathBase</c>, поэтому заранее
+    /// заполненный <c>PathBase</c> (например, из <c>X-Forwarded-Prefix</c>) не пропускает
+    /// запрос без настроенного префикса.
     /// </para>
     /// <para>
     /// Генератор спецификации OpenApi учитывает базовый путь в адресе сервера, но пакет
@@ -99,6 +118,25 @@ public static class PathBaseExtensions
                 $"Требуется вызов {nameof(AddConfiguredPathBase)}()");
 
         var settings = app.Services.GetRequiredService<IOptions<PathBaseAppSettings>>().Value;
+        ((IApplicationBuilder)app).UseConfiguredPathBase(settings);
+
+        return app;
+    }
+}
+
+/// <summary>
+/// Подключает middleware базового пути к произвольному построителю конвейера
+/// </summary>
+internal static class PathBasePipelineExtensions
+{
+    internal static IApplicationBuilder UseConfiguredPathBase(
+        this IApplicationBuilder app,
+        PathBaseAppSettings settings)
+    {
+        if (!settings.AllowUnprefixed)
+            app.UseMiddleware<RequiredPathBaseMiddleware>(
+                new PathString(settings.Path.TrimEnd('/')));
+
         app.UsePathBase(settings.Path);
 
         return app;

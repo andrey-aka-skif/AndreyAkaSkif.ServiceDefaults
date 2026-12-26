@@ -11,4 +11,14 @@ public class PathBaseAppSettingsTests
         // Assert
         Assert.Equal(string.Empty, settings.Path);
     }
+
+    [Fact]
+    public void AllowUnprefixed_ShouldBeFalseByDefault()
+    {
+        // Arrange & Act
+        var settings = new PathBaseAppSettings();
+
+        // Assert
+        Assert.False(settings.AllowUnprefixed);
+    }
 }

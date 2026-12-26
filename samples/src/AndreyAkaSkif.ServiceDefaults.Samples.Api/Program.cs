@@ -48,10 +48,13 @@ var app = builder.Build();
 app.MapDemoEndpoints();
 
 app.UseErrorHandling();
+
+// Базовый путь до маршрутизации, Swagger UI и CORS: без префикса /api запросы получают 404
+app.UseConfiguredPathBase();
+
 app.UseConfiguredOpenApi();
 app.UseSwaggerUi();
 app.UseConfiguredCorsPolicy();
-app.UseConfiguredPathBase();
 app.MapHealthCheckEndpoint();
 
 app.Run();
