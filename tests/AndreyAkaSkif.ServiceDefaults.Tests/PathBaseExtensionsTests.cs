@@ -25,13 +25,16 @@ public class PathBaseExtensionsTests
         Assert.Equal("/api", settings.Path);
     }
 
-    [Fact]
-    public void AddConfiguredPathBase_ShouldThrowOptionsValidationException_WhenPathIsInvalid()
+    [Theory]
+    [InlineData("api")]
+    [InlineData("")]
+    [InlineData("/")]
+    public void AddConfiguredPathBase_ShouldThrowOptionsValidationException_WhenPathIsInvalid(string path)
     {
         // Arrange
         var builder = CreateBuilderWith(new Dictionary<string, string?>
         {
-            ["PathBaseAppSettings:Path"] = "api",
+            ["PathBaseAppSettings:Path"] = path,
         });
 
         // Act
@@ -61,16 +64,19 @@ public class PathBaseExtensionsTests
     }
 
     [Fact]
-    public void UseConfiguredPathBase_ShouldNotThrow_WhenSectionIsMissing()
+    public void UseConfiguredPathBase_ShouldThrowOptionsValidationException_WhenSectionIsMissing()
     {
         // Arrange
-        // секции нет — базовый путь пустой, это допустимо
+        // секция обязательна: без неё базовый путь остался бы пустым
         var builder = CreateBuilderWith([]);
         builder.AddConfiguredPathBase();
         using var app = builder.Build();
 
-        // Act & Assert
-        Assert.Same(app, app.UseConfiguredPathBase());
+        // Act
+        var exception = Assert.Throws<OptionsValidationException>(() => app.UseConfiguredPathBase());
+
+        // Assert
+        Assert.Contains(nameof(PathBaseAppSettings.Path), exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]

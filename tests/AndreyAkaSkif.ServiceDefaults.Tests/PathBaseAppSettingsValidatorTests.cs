@@ -7,7 +7,7 @@ public class PathBaseAppSettingsValidatorTests
     [Theory]
     [InlineData("")]
     [InlineData("/")]
-    public void Validate_ShouldSucceed_WhenPathIsEmptyStringOrSlash(string path)
+    public void Validate_ShouldFail_WhenPathIsEmptyStringOrSlash(string path)
     {
         // Arrange
         var settings = new PathBaseAppSettings { Path = path };
@@ -16,7 +16,8 @@ public class PathBaseAppSettingsValidatorTests
         var result = Validate(settings);
 
         // Assert
-        Assert.True(result.Succeeded);
+        Assert.True(result.Failed);
+        Assert.Contains(nameof(PathBaseAppSettings.Path), result.FailureMessage, StringComparison.Ordinal);
     }
 
     [Theory]

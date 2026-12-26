@@ -9,7 +9,7 @@ internal sealed partial class PathBaseAppSettingsValidator : IValidateOptions<Pa
     /// Описание допустимого формата для сообщения об ошибке
     /// </summary>
     private const string EXPECTED_FORMAT =
-        "ожидается пустая строка или путь вида /segment[/segment...] " +
+        "ожидается путь вида /segment[/segment...] " +
         "из символов A-Za-z0-9 - . _ ~";
 
     public ValidateOptionsResult Validate(string? name, PathBaseAppSettings options)
@@ -25,7 +25,7 @@ internal sealed partial class PathBaseAppSettingsValidator : IValidateOptions<Pa
     }
 
     /// <summary>
-    /// Пустая строка, либо последовательность сегментов из unreserved-символов RFC 3986,
+    /// Последовательность сегментов из unreserved-символов RFC 3986,
     /// каждый с ведущим слешем, с необязательным хвостовым слешем
     /// </summary>
     /// <remarks>
@@ -41,6 +41,6 @@ internal sealed partial class PathBaseAppSettingsValidator : IValidateOptions<Pa
     /// Хвостовой слеш допустим: <c>UsePathBase</c> срезает его сам.
     /// </para>
     /// </remarks>
-    [GeneratedRegex(@"\A(?:/[A-Za-z0-9._~-]+)*/?\z")]
+    [GeneratedRegex(@"\A(?:/[A-Za-z0-9._~-]+)+/?\z")]
     private static partial Regex PathBasePattern();
 }
