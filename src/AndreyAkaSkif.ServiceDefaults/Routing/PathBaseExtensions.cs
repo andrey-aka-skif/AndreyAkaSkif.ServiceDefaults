@@ -17,16 +17,17 @@ public static class PathBaseExtensions
     /// </summary>
     /// <remarks>
     /// <para>
-    /// Требует секцию конфигурации "PathBaseAppSettings" следующего вида:
+    /// Требует обязательную секцию конфигурации "PathBaseAppSettings" следующего вида:
     /// <code>
     /// "PathBaseAppSettings": {
     ///   "Path": "/api"
     /// }
     /// </code>
-    /// Секция необязательна: без неё базовый путь пуст и не добавляется.
+    /// Без секции или с пустым значением <see cref="PathBaseAppSettings.Path"/> приложение
+    /// не стартует.
     /// </para>
     /// <para>
-    /// Допустимый формат <see cref="PathBaseAppSettings.Path"/> — пустая строка либо путь
+    /// Допустимый формат <see cref="PathBaseAppSettings.Path"/> — путь
     /// вида "/segment[/segment...]", где сегмент состоит из unreserved-символов RFC 3986:
     /// <code>
     /// A-Za-z0-9 - . _ ~
