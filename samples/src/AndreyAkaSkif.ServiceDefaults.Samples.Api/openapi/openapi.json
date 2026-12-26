@@ -7,10 +7,10 @@
   },
   "servers": [
     {
-      "url": "/"
+      "url": "/api"
     },
     {
-      "url": "/api"
+      "url": "/"
     }
   ],
   "paths": {

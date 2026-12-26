@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -46,8 +47,8 @@ public class SwaggerUiConfigureExtensionsTests
 
         // Assert
         var settings = app.Services.GetRequiredService<IOptions<SwaggerAppSettings>>().Value;
-        Assert.Equal(SwaggerAppSettings.DefaultUrl, settings.Url);
-        Assert.Equal(SwaggerAppSettings.DefaultUrl, settings.DisplayName);
+        Assert.Equal("../openapi/v1.json", settings.Url);
+        Assert.Equal("../openapi/v1.json", settings.DisplayName);
         Assert.Equal(SwaggerUiVisibility.ByEnvironment, settings.Visibility);
     }
 
@@ -98,6 +99,35 @@ public class SwaggerUiConfigureExtensionsTests
         // страница UI поднимается промежуточным ПО, поэтому наблюдаемый признак —
         // перенаправление с корня, которое ставится в паре с ней
         Assert.Equal(expected, RoutePatternsOf(app).Contains(RedirectRoute));
+    }
+
+    [Fact]
+    public async Task UseSwaggerUi_ShouldRedirectWithPathBase_WhenRequestIsHandled()
+    {
+        // Arrange
+        var builder = CreateBuilderWith([], Environments.Development);
+        builder.AddSwaggerUi();
+        using var app = builder.Build();
+        app.UseSwaggerUi();
+
+        var endpoint = ((IEndpointRouteBuilder)app).DataSources
+            .SelectMany(source => source.Endpoints)
+            .OfType<RouteEndpoint>()
+            .Single(route => route.RoutePattern.RawText == RedirectRoute);
+
+        var context = new DefaultHttpContext
+        {
+            RequestServices = app.Services,
+        };
+        context.Request.PathBase = "/api";
+        context.Request.Path = "/api";
+
+        // Act
+        await endpoint.RequestDelegate!(context);
+
+        // Assert
+        Assert.Equal(StatusCodes.Status302Found, context.Response.StatusCode);
+        Assert.Equal("/api/swagger", context.Response.Headers.Location.ToString());
     }
 
     [Fact]

@@ -16,7 +16,7 @@ namespace AndreyAkaSkif.ServiceDefaults.Swagger;
 /// </remarks>
 public static class SwaggerUiConfigureExtensions
 {
-    private const string SwaggerUiPath = "/swagger";
+    private const string SwaggerUiPath = "~/swagger";
 
     /// <summary>
     /// Добавляет настройки Swagger UI из секции "Swagger"
@@ -26,7 +26,7 @@ public static class SwaggerUiConfigureExtensions
     /// Секция конфигурации целиком необязательна:
     /// <code>
     /// "Swagger": {
-    ///     "Url": "string",        // Адрес спецификации, по умолчанию "/openapi/v1.json"
+    ///     "Url": "string",        // Адрес спецификации, по умолчанию "../openapi/v1.json"
     ///     "Name": "string",       // Имя документа в UI, по умолчанию — значение "Url"
     ///     "Visibility": "string"  // ByEnvironment | Always | Never
     /// }
@@ -73,9 +73,10 @@ public static class SwaggerUiConfigureExtensions
     /// UI показывается везде, кроме Production), "Always" или "Never".
     /// </para>
     /// <para>
-    /// Дополнительно настраивает маршрут "/" для перенаправления на страницу Swagger UI
-    /// ("/swagger"). В среде, где UI не показывается, ни страница, ни перенаправление
-    /// не формируются.
+    /// Дополнительно настраивает маршрут "/" для перенаправления на страницу Swagger UI.
+    /// Адрес перенаправления строится с учётом <c>PathBase</c> ("~/swagger"): при базовом
+    /// пути "/api" запрос к "/api" попадает на "/api/swagger". В среде, где UI
+    /// не показывается, ни страница, ни перенаправление не формируются.
     /// </para>
     /// </remarks>
     /// <param name="app">Экземпляр веб-приложения.</param>
