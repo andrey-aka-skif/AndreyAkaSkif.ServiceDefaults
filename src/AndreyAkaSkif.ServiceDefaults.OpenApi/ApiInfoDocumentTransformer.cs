@@ -12,8 +12,9 @@ namespace AndreyAkaSkif.ServiceDefaults.OpenApi;
 /// Заполняет атрибуцию документа значениями секции <c>OpenApi</c>
 /// </summary>
 /// <remarks>
-/// Сам генератор этого не делает: заголовок он выводит из имени сборки, версию — из имени
-/// документа, а серверы не проставляет вовсе
+/// Генератор выводит заголовок из имени сборки, версию — из имени документа, а серверы —
+/// из адреса запроса с учётом <c>PathBase</c>. Трансформер заменяет их значениями
+/// секции <c>OpenApi</c>
 /// </remarks>
 internal sealed class ApiInfoDocumentTransformer(IOptions<OpenApiAppSettings> options)
     : IOpenApiDocumentTransformer

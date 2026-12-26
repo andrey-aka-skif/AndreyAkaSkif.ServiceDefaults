@@ -11,11 +11,13 @@ internal sealed record SwaggerAppSettings
     /// Адрес спецификации, используемый при отсутствии значения в конфигурации
     /// </summary>
     /// <remarks>
-    /// Совпадает с адресом, по которому спецификацию раздаёт <c>MapOpenApi()</c> при имени
-    /// документа по умолчанию. Пакет не проверяет, кем спецификация сгенерирована, — адрес
+    /// Относительный адрес от страницы Swagger UI (<c>/swagger/index.html</c>) к документу,
+    /// который раздаёт <c>MapOpenApi()</c> при имени документа по умолчанию. Не зависит
+    /// от префикса приложения: за reverse proxy с <c>PathBase</c> браузер сам добавит его
+    /// к адресу страницы. Пакет не проверяет, кем спецификация сгенерирована, — адрес
     /// может указывать и на сторонний сервис
     /// </remarks>
-    public const string DefaultUrl = "/openapi/v1.json";
+    public const string DefaultUrl = "../openapi/v1.json";
 
     public string Url { get; init; } = DefaultUrl;
     public string Name { get; init; } = string.Empty;
