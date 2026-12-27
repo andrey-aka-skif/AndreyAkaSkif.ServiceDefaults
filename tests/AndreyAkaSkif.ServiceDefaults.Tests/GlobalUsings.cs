@@ -7,6 +7,7 @@ global using AndreyAkaSkif.ServiceDefaults.PostgreSQL;
 global using AndreyAkaSkif.ServiceDefaults.Routing;
 global using AndreyAkaSkif.ServiceDefaults.Settings;
 global using AndreyAkaSkif.ServiceDefaults.Swagger;
+global using AndreyAkaSkif.ServiceDefaults.Versions;
 global using System;
 global using System.Collections.Generic;
 global using Xunit;

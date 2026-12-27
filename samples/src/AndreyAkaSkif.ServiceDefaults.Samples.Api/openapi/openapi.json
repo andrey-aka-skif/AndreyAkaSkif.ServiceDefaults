@@ -132,6 +132,25 @@
         }
       }
     },
+    "/versions": {
+      "get": {
+        "tags": [
+          "Versions"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -203,12 +222,62 @@
             ]
           }
         }
+      },
+      "VersionComponent": {
+        "required": [
+          "fullVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fullVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "details": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "VersionsResponse": {
+        "required": [
+          "server",
+          "components"
+        ],
+        "type": "object",
+        "properties": {
+          "server": {
+            "$ref": "#/components/schemas/VersionComponent"
+          },
+          "components": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/VersionComponent"
+            }
+          }
+        }
       }
     }
   },
   "tags": [
     {
       "name": "Demo"
+    },
+    {
+      "name": "Versions"
     }
   ]
 }

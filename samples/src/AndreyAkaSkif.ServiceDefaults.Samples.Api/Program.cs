@@ -7,6 +7,7 @@ using AndreyAkaSkif.ServiceDefaults.Samples.Api.AppConfiguration;
 using AndreyAkaSkif.ServiceDefaults.Samples.Api.Endpoints;
 using AndreyAkaSkif.ServiceDefaults.Serilog;
 using AndreyAkaSkif.ServiceDefaults.Swagger;
+using AndreyAkaSkif.ServiceDefaults.Versions;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -43,6 +44,10 @@ builder.AddConfiguredPathBase();
 builder.AddHealthCheckEndpoint();
 builder.AddHealthCheckEndpointDescription();
 
+// Конечная точка /versions: версия сборки и сведения зарегистрированных компонентов.
+// Источники компонентов приложение регистрирует в DI само
+builder.AddVersionsEndpoint();
+
 var app = builder.Build();
 
 app.MapDemoEndpoints();
@@ -56,5 +61,6 @@ app.UseConfiguredOpenApi();
 app.UseSwaggerUi();
 app.UseConfiguredCorsPolicy();
 app.MapHealthCheckEndpoint();
+app.MapVersionsEndpoint();
 
 app.Run();
