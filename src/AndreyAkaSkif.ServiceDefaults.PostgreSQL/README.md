@@ -1,6 +1,6 @@
 # Service Defaults simple PostgreSQL Context
 
-Регистрация контекста Entity Framework Core с провайдером PostgreSQL одним вызовом.
+Регистрация контекста Entity Framework Core с провайдером PostgreSQL одним вызовом и чтение версии сервера с последними применёнными миграциями.
 
 Пакет самостоятельный: зависимости от `AndreyAkaSkif.ServiceDefaults` у него нет,
 он может использоваться отдельно.
@@ -20,6 +20,7 @@ dotnet add package AndreyAkaSkif.ServiceDefaults.PostgreSQL
   от `DbContext`, через стандартный `AddDbContext<T>()` с провайдером Npgsql и строкой
   подключения из конфигурации. Имя строки подключения необязательно и по умолчанию
   равно `DefaultConnection`.
+- `PostgreSqlDatabaseVersionReader.GetAsync(contexts, cancellationToken)` — версия сервера PostgreSQL и последняя применённая миграция по каждой схеме для набора контекстов одной базы.
 
 ## Пример
 ```csharp
@@ -61,6 +62,23 @@ builder.AddSimplePostgreSQLContext<ReportingContext>("Reporting");
 
 Пустое имя отвергается с `ArgumentException` при регистрации: иначе строка подключения
 молча оказалась бы пустой, и ошибка всплыла бы только при первом обращении к базе.
+
+## Версия сервера и миграции
+```csharp
+var database = await PostgreSqlDatabaseVersionReader.GetAsync(
+    [journalContext, identityContext],
+    cancellationToken);
+```
+
+`PostgreSqlDatabaseVersion` содержит:
+
+- `FullVersion` — значение `current_setting('server_version')` как есть, например `18.7 (Debian 18.7-1.pgdg13+1)`;
+- `Version` — версия выпуска по тем же правилам, что и в `/versions`: первое слово полной строки без суффикса после `-` и части после `+`, для примера выше это `18.7`;
+- `Migrations` — словарь «схема → последний `MigrationId`». Значение `null` означает, что таблицы истории миграций в схеме нет (`42P01`) или в ней нет записей.
+
+Версия сервера читается один раз на вызов через соединение первого контекста. Для каждого контекста схема таблицы истории миграций выбирается по приоритету: `MigrationsHistoryTableSchema` из конфигурации контекста, иначе схема модели по умолчанию (`HasDefaultSchema`), иначе `current_schema()` сервера. Имя таблицы берётся из конфигурации контекста, по умолчанию — `__EFMigrationsHistory`; из неё читается наибольший `MigrationId`. Несколько контекстов одной базы дают словарь, в котором по записи на каждую схему.
+
+Прочие ошибки базы — недоступность, нехватка прав, разорванное соединение — пробрасываются вызывающему; отмена токеном даёт `OperationCanceledException`. Пустая коллекция контекстов и `null` в ней отвергаются с `ArgumentException`. В композиции с конечной точкой `/versions` исключение обрабатывает источник приложения: он превращает недоступность базы в `null` компонента и предупреждение в журнал.
 
 ## Особенности
 ### Логирование чувствительных данных
