@@ -7,6 +7,9 @@
     <IsTestProject>true</IsTestProject>
     <!-- Корневой Directory.Build.props включает XML-доку для пакетов; тестам она не нужна -->
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- Тест собирает документ OpenAPI через AddOpenApi: на net10.0 генератор
+         использует interceptors, им нужно пространство имён генератора -->
+    <InterceptorsNamespaces>$(InterceptorsNamespaces);Microsoft.AspNetCore.OpenApi.Generated</InterceptorsNamespaces>
   </PropertyGroup>
 
   <ItemGroup>

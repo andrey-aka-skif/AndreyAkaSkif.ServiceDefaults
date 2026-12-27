@@ -24,6 +24,8 @@ dotnet add package AndreyAkaSkif.ServiceDefaults
       и расширенная (`AddExtendedErrorHandling()`), подключение в конвейер — `UseErrorHandling()`
     - конечная точка проверки жизнеспособности приложения для оркестратора
       (`AddHealthCheckEndpoint()` / `MapHealthCheckEndpoint()`, адрес `/health`)
+    - конечная точка сводки версий приложения и компонентов
+      (`AddVersionsEndpoint()` / `MapVersionsEndpoint()`, адрес `/versions`)
     - обработка forwarded headers за reverse proxy: с доверенными прокси и сетями из конфигурации
       (`AddConfiguredForwardedHeaders()` / `UseConfiguredForwardedHeaders()`) и разрешительный вариант
       для изолированной сети (`AddPermissiveForwardedHeaders()` / `UsePermissiveForwardedHeaders()`)
@@ -524,6 +526,104 @@ var app = builder.Build();
 
 app.MapHealthCheckEndpoint();                           // /health
 app.MapHealthChecks("/ready");                          // /ready — зависимости доступны
+```
+
+## Версии компонентов
+Пара методов `AddVersionsEndpoint()` / `MapVersionsEndpoint()` добавляет анонимную конечную точку `GET /versions` относительно базового пути: при `PathBase = "/api"` это `/api/versions`. Доступ анонимный: диагностические сведения не содержат пользовательских данных и нужны до входа.
+
+```json
+{
+  "server": { "version": "0.17.1", "fullVersion": "0.17.1+abc" },
+  "components": {
+    "web": { "version": "0.17.1", "fullVersion": "0.17.1" },
+    "database": {
+      "version": "18.7",
+      "fullVersion": "18.7 (Debian 18.7-1.pgdg13+1)",
+      "details": { "schema1": "20261214221819_Initial", "schema2": "20261225161910_AddColumns" }
+    },
+    "cache": null
+  }
+}
+```
+
+- `server` присутствует всегда: `fullVersion` берётся из `AssemblyInformationalVersionAttribute` сборки приложения, имя которой задано в `IHostEnvironment.ApplicationName`. `GetEntryAssembly()` не используется, поэтому версия совпадает и при генерации спецификации OpenAPI. Если атрибута или сборки нет, поля `version` и `fullVersion` равны `null`, а ответ остаётся успешным.
+- `version` — версия выпуска: первое слово `fullVersion`, затем отсечение всего начиная с первого `+` или `-`. Например, `0.17.1+abc` → `0.17.1`, `0.0.0-sha-abc1234` → `0.0.0`, `18.7 (Debian 18.7-1.pgdg13+1)` → `18.7`.
+- `components` — словарь зарегистрированных источников по имени. Значение `null` означает, что компонент недоступен, не уложился в таймаут или источник завершился ошибкой; ответ при этом остаётся `200`.
+- `details` — необязательный словарь строковых пар, назначение которого задаёт источник. Если сведений нет, поле в JSON не выводится.
+
+Готовых источников пакет не содержит: ни прокси, ни статики, ни базы данных. Источник регистрируется приложением в DI как `IVersionComponentSource`:
+
+```csharp
+public interface IVersionComponentSource
+{
+    string Name { get; }
+
+    Task<VersionComponent?> GetAsync(HttpContext context, CancellationToken cancellationToken);
+}
+```
+
+Компонент описывает `VersionComponent(string? fullVersion, IReadOnlyDictionary<string, string?>? details = null)`: `FullVersion` сохраняется как есть, `Version` вычисляется из него по тем же правилам. Источник может вернуть `null`, если сведений нет. Регистрировать источник можно как singleton или scoped: при опросе он получает контекст текущего запроса.
+
+Опрос компонентов идёт параллельно с общим связанным токеном отмены: он связан с `HttpContext.RequestAborted` и таймаутом. Таймаут по умолчанию — три секунды; значение задаётся программно, секции конфигурации у конечной точки нет:
+
+```csharp
+builder.AddVersionsEndpoint();
+// или
+builder.AddVersionsEndpoint(options => options.Timeout = TimeSpan.FromSeconds(1));
+```
+
+Нулевой или отрицательный таймаут роняет приложение при старте. Отмена запроса клиентом прерывает источники и пробрасывается. Исключение или таймаут отдельного источника даёт `null` для компонента и предупреждение в журнал, а ответ остаётся `200`; источник, игнорирующий токен, не удерживает ответ дольше настроенного таймаута.
+
+Конечная точка возвращает типизированный `VersionsResponse`, поэтому встроенный генератор OpenAPI описывает схему ответа — поля и типы, без значений версий: документ не меняется на каждом коммите. В спецификации конечная точка публикуется с тегом `Versions`.
+
+### Композиция с другими пакетами
+Пакеты независимы и друг о друге не знают; композиция собирается в приложении, которое подключает оба пакета. Источники `web` и `database` — тонкие адаптеры: первый читает версию из заголовка, который выставляет reverse proxy, второй вызывает `PostgreSqlDatabaseVersionReader.GetAsync` из пакета `.PostgreSQL` для контекстов одной базы и перекладывает результат в компонент:
+
+```csharp
+internal sealed class WebVersionSource : IVersionComponentSource
+{
+    // имя заголовка — соглашение приложения и прокси
+    private const string HeaderName = "X-App-Version";
+
+    public string Name => "web";
+
+    public Task<VersionComponent?> GetAsync(
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        var value = context.Request.Headers[HeaderName].ToString();
+
+        return Task.FromResult(string.IsNullOrWhiteSpace(value)
+            ? null
+            : new VersionComponent(value));
+    }
+}
+
+internal sealed class DatabaseVersionSource(
+    FirstDbContext firstContext,
+    SecondDbContext secondContext) : IVersionComponentSource
+{
+    public string Name => "database";
+
+    public async Task<VersionComponent?> GetAsync(
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        var database = await PostgreSqlDatabaseVersionReader.GetAsync(
+            [firstContext, secondContext],
+            cancellationToken);
+
+        return new VersionComponent(database.FullVersion, database.Migrations);
+    }
+}
+
+builder.AddVersionsEndpoint();
+builder.Services.AddScoped<IVersionComponentSource, WebVersionSource>();
+builder.Services.AddScoped<IVersionComponentSource, DatabaseVersionSource>();
+
+var app = builder.Build();
+
+app.MapVersionsEndpoint();
 ```
 
 ## ⚠️ Важно

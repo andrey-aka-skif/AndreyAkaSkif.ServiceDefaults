@@ -14,6 +14,7 @@
 - обработки forwarded headers за reverse proxy и хранения ключей Data Protection,
 - ограничений параметров маршрута, включая перечисление как сегмент пути,
 - конечной точки проверки жизнеспособности (`/health`),
+- конечной точки сводки версий приложения и компонентов (`/versions`),
 - объектов настроек с обязательной валидацией, проверяемых до первого запроса,
 - типизированных API-клиентов к внешним REST-сервисам,
 - спецификации OpenAPI — генерация встроенными средствами ASP.NET и показ через Swagger UI,
@@ -29,7 +30,7 @@
 
 | Пакет                                      | Назначение                                                                                                  | README                                                             |
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `AndreyAkaSkif.ServiceDefaults`            | CORS, обработка ошибок, PathBase, forwarded headers, Data Protection, ограничения маршрутов, Health Checks, настройки с валидацией, API-клиенты | [README](./src/AndreyAkaSkif.ServiceDefaults/README.md)            |
+| `AndreyAkaSkif.ServiceDefaults`            | CORS, обработка ошибок, PathBase, forwarded headers, Data Protection, ограничения маршрутов, Health Checks, версии компонентов, настройки с валидацией, API-клиенты | [README](./src/AndreyAkaSkif.ServiceDefaults/README.md)            |
 | `AndreyAkaSkif.ServiceDefaults.OpenApi`    | Спецификация OpenAPI средствами ASP.NET: атрибуция, доступность, `/health`                                  | [README](./src/AndreyAkaSkif.ServiceDefaults.OpenApi/README.md)    |
 | `AndreyAkaSkif.ServiceDefaults.Swagger`    | Показ спецификации OpenAPI через Swagger UI                                                                 | [README](./src/AndreyAkaSkif.ServiceDefaults.Swagger/README.md)    |
 | `AndreyAkaSkif.ServiceDefaults.PostgreSQL` | Простой контекст PostgreSQL на EF Core                                                                      | [README](./src/AndreyAkaSkif.ServiceDefaults.PostgreSQL/README.md) |

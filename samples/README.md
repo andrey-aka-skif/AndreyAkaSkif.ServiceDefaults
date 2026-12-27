@@ -28,6 +28,7 @@ dotnet run --project samples/src/AndreyAkaSkif.ServiceDefaults.Samples.Api
 | `/api/swagger`                    | Swagger UI; вне Production, если не сказано иное                                                                                                             |
 | `/api/openapi/v1.json`            | Спецификация из секции `OpenApi`, сгенерированная средствами ASP.NET                                                                                        |
 | `/api/health`                     | `MapHealthCheckEndpoint` через базовый путь из `PathBaseAppSettings` (`UseConfiguredPathBase`); в спецификацию точку добавляет `AddHealthCheckEndpointDescription` |
+| `/api/versions`                   | `MapVersionsEndpoint` из базового пакета: версия сборки приложения в `server` и пустой `components` — источники компонентов в примере не регистрируются                         |
 | `/api/demo/greeting`              | Настройки `DemoAppSettings`, провалидированные на старте хоста и взятые из DI голым типом                                                                   |
 | `/api/demo/greeting/Мир`          | Сервис с собственным объектом-параметром `GreetingServiceArgs` вместо объекта секции                                                                        |
 | `/api/demo/echo?message=hi`       | Обычный маршрут minimal API                                                                                                                                 |
