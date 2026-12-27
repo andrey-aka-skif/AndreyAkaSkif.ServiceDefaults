@@ -6,6 +6,16 @@
 Журнал ведётся с версии 0.0.46. Заметки к более ранним выпускам —
 в [Releases](https://github.com/andrey-aka-skif/AndreyAkaSkif.ServiceDefaults/releases).
 
+## [0.0.52] - 2026-12-27
+
+Выпуск добавляет рецепты для работы за reverse proxy: обработку forwarded headers с явным выбором доверия к прокси и сохранение ключей Data Protection в каталог из конфигурации. Изменения только добавляют публичный API.
+
+### Добавлено
+
+- `AddConfiguredForwardedHeaders()` / `UseConfiguredForwardedHeaders()` — обработка `X-Forwarded-For` и `X-Forwarded-Proto` с доверием встроенному allowlist, прокси и сетям из секции `ForwardedHeadersAppSettings`
+- `AddPermissiveForwardedHeaders()` / `UsePermissiveForwardedHeaders()` — разрешительный вариант для изолированной сети: очищает встроенный allowlist и принимает forwarded headers от любого узла
+- `AddConfiguredDataProtectionKeys()` — Data Protection со стабильным именем приложения и хранением ключей в каталоге из `DataProtection:KeysPath` или `DataProtection__KeysPath`; вне Development без заданного каталога приложение не стартует, требование отключается параметром `requireKeysPath`
+
 ## [0.0.51] - 2026-12-27
 
 Выпуск делает базовый путь обязательным для запросов и исправляет адреса документации за префиксом. Изменения поведения `PathBase` ломающие: потребителям нужно проверить конфигурацию и вызовы.
