@@ -16,6 +16,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="AndreyAkaSkif.ServiceDefaults.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
     <!-- IHostApplicationBuilder. Раньше приходил транзитивно из Swashbuckle -->
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
