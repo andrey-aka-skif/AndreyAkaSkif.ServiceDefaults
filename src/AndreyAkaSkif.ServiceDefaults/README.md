@@ -24,6 +24,11 @@ dotnet add package AndreyAkaSkif.ServiceDefaults
       и расширенная (`AddExtendedErrorHandling()`), подключение в конвейер — `UseErrorHandling()`
     - конечная точка проверки жизнеспособности приложения для оркестратора
       (`AddHealthCheckEndpoint()` / `MapHealthCheckEndpoint()`, адрес `/health`)
+    - обработка forwarded headers за reverse proxy: с доверенными прокси и сетями из конфигурации
+      (`AddConfiguredForwardedHeaders()` / `UseConfiguredForwardedHeaders()`) и разрешительный вариант
+      для изолированной сети (`AddPermissiveForwardedHeaders()` / `UsePermissiveForwardedHeaders()`)
+    - Data Protection с постоянным хранением ключей в каталоге из конфигурации
+      (`AddConfiguredDataProtectionKeys()`)
 - Регистрация настроек
     - настройки инфраструктуры, доступные как `IOptions<T>` (`AddValidatedOptions<T, TValidator>()`)
     - настройки приложения, доступные значением, без `IOptions<T>` (`AddAppSettings<T, TValidator>()`)
@@ -34,6 +39,8 @@ dotnet add package AndreyAkaSkif.ServiceDefaults
 ```csharp
 var builder = WebApplication.CreateBuilder(args);
 
+builder.AddConfiguredForwardedHeaders(); // обработка forwarded headers от доверенных прокси
+builder.AddConfiguredDataProtectionKeys("DemoService"); // Data Protection с ключами в каталоге из конфигурации
 builder.AddConfiguredCorsPolicy();      // добавление политики CORS, настроенной через конфигурацию
 builder.AddConfiguredPathBase();        // регистрация настроек базового пути
 builder.AddExtendedErrorHandling();     // регистрация стандартной обработки ошибок с использованием ProblemDetails
@@ -43,6 +50,7 @@ builder.AddAppSettings<DemoAppSettings, DemoAppSettingsValidator>();       // р
 
 var app = builder.Build();
 
+app.UseConfiguredForwardedHeaders();    // применение forwarded headers: ставится в начало конвейера
 app.UseErrorHandling();                 // подключение промежуточного ПО для обработки исключений в конвейере запросов
 app.UseConfiguredPathBase();            // добавление базового пути на основе конфигурации
 app.UseConfiguredCorsPolicy();          // подключение политики CORS, настроенной через конфигурацию
@@ -63,6 +71,62 @@ app.Run();
 > [!WARNING]
 > Разрешительная политика предназначена для локальной разработки. В продуктовой среде
 > список источников следует задавать явно через `AddConfiguredCorsPolicy()`.
+
+## Forwarded headers
+За TLS-прокси приложение получает запросы по `http`, а реальные схему и адрес клиента прокси передаёт в `X-Forwarded-Proto` и `X-Forwarded-For`. Без их обработки приложение видит схему `http`: вне Development куки сессии и antiforgery выставляются без `Secure`, а проверки схемы ломаются. Рецепт включает обработку обоих заголовков; подключение в конвейер состоит из парных вызовов `Add*` и `Use*`.
+
+### Доверенные прокси и сети из конфигурации
+```csharp
+builder.AddConfiguredForwardedHeaders();
+app.UseConfiguredForwardedHeaders();
+```
+Встроенный allowlist сохраняется: по умолчанию доверяется только loopback. Дополнительные прокси и сети задаются необязательной секцией `ForwardedHeadersAppSettings`:
+
+```json
+"ForwardedHeadersAppSettings": {
+    "KnownProxies": [ "10.0.0.10" ],
+    "KnownNetworks": [ "10.0.0.0/8" ]
+}
+```
+
+`KnownProxies` — IP-адреса прокси, `KnownNetworks` — сети в формате CIDR. Некорректное значение роняет приложение при старте хоста. Без секции доверенным остаётся только loopback.
+
+### Разрешительный вариант для изолированной сети
+```csharp
+builder.AddPermissiveForwardedHeaders();
+app.UsePermissiveForwardedHeaders();
+```
+
+> [!WARNING]
+> Разрешительный вариант очищает встроенный allowlist и принимает forwarded headers от любого узла сети. Он применим только в изолированной сети, где приложение недоступно напрямую, а прокси перезаписывает входящие `X-Forwarded-For` и `X-Forwarded-Proto`. Если адреса прокси известны, используйте `AddConfiguredForwardedHeaders()`.
+
+Варианты взаимоисключающие: выбирается один из двух. В обоих случаях прокси должен перезаписывать входящие заголовки, а не дописывать их к клиентским: доверие к адресу прокси не мешает клиенту подставить лишнюю запись в начало `X-Forwarded-For`.
+
+### Порядок в конвейере
+Метод `Use*ForwardedHeaders` вызывайте в начале конвейера — до `UseConfiguredPathBase()`, `UseConfiguredCorsPolicy()`, аутентификации, antiforgery, авторизации, маршрутизации и всего, что читает схему или адрес клиента. Без парного `Add*` метод падает с `InvalidOperationException`.
+
+## Data Protection
+Рецепт задаёт стабильное имя приложения и сохраняет ключи Data Protection в каталог из конфигурации, чтобы сессии и antiforgery-токены переживали пересоздание контейнера и перезапуск:
+
+```csharp
+builder.AddConfiguredDataProtectionKeys("MyService");
+```
+
+Имя приложения передаётся параметром и должно быть одинаковым у всех экземпляров сервиса, использующих одни ключи. Каталог ключей задаётся секцией `DataProtection`:
+
+```json
+"DataProtection": {
+    "KeysPath": "/var/lib/my-service/keys"
+}
+```
+
+или переменной окружения `DataProtection__KeysPath`. Относительный путь разрешается от корня содержимого приложения. Каталог должен существовать: библиотека его не создаёт и роняет приложение при старте хоста, если путь не найден.
+
+Без `KeysPath` в Development рецепт не вмешивается в штатное хранение ключей приложения. Вне Development приложение не стартует: без постоянного каталога ключи теряются при перезапуске, и сессии с antiforgery-токенами перестают действовать. Для CLI-сценариев, где Data Protection не используется, требование отключается параметром:
+
+```csharp
+builder.AddConfiguredDataProtectionKeys("MyService", requireKeysPath: false);
+```
 
 ## Обработка ошибок
 `AddDefaultErrorHandling()` — обёртка над стандартным `AddProblemDetails()`: ответ соответствует
@@ -251,7 +315,8 @@ app.MapGet("items/{id:even}", (int id) => id);
 Имя секции всегда совпадает с именем типа настроек: привязка выполняется через
 `BindConfiguration(typeof(T).Name)`. Правило действует и для собственных настроек
 приложения. Если конфигурация уже сложилась иначе, имя задаётся параметром
-`sectionName`.
+`sectionName`; рецепты, которые читают секцию под собственным именем, описывают её
+в своём разделе — так, Data Protection использует секцию `DataProtection`.
 
 Политика CORS — секция `CorsPolicy`, оба параметра обязательны:
 ```json
