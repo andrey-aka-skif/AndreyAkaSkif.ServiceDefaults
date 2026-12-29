@@ -2,6 +2,7 @@ global using AndreyAkaSkif.ServiceDefaults.Cors;
 global using AndreyAkaSkif.ServiceDefaults.DataProtection;
 global using AndreyAkaSkif.ServiceDefaults.ForwardedHeaders;
 global using AndreyAkaSkif.ServiceDefaults.HttpApiClients;
+global using AndreyAkaSkif.ServiceDefaults.Json;
 global using AndreyAkaSkif.ServiceDefaults.OpenApi;
 global using AndreyAkaSkif.ServiceDefaults.PostgreSQL;
 global using AndreyAkaSkif.ServiceDefaults.Routing;
